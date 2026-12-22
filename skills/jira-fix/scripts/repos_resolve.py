@@ -6,12 +6,44 @@ See config/repos.template.json and vault note「Jira Bot 项目状态」for rule
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
+import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Optional
+
+
+def _configure_stdio() -> None:
+    """Avoid UnicodeEncodeError on Windows GBK consoles / pipes."""
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        if stream is None:
+            continue
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+                continue
+            except Exception:
+                pass
+        buf = getattr(stream, "buffer", None)
+        if buf is not None:
+            try:
+                import io
+
+                setattr(
+                    sys,
+                    stream_name,
+                    io.TextIOWrapper(buf, encoding="utf-8", errors="replace", line_buffering=True),
+                )
+            except Exception:
+                pass
+
+
+_configure_stdio()
 
 
 _NUMERIC_VERSION_RE = re.compile(r"(\d+\.\d+(?:\.\d+)?)")
