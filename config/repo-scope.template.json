@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy to repo-scope.json (gitignored). Describes what each repository owns, used to route a Jira ticket to the right repo. Key = repository name (no paths).",
+  "_why_separate": "repos.json holds machine-local paths and is gitignored; this file holds knowledge (what a repo is for) and SHOULD be committed so every machine and agent shares it. Never put paths, hosts or credentials here.",
+  "_schema": {
+    "scope": "1-3 sentences, plain language: what this repo is responsible for. Write constraints here in natural language (e.g. 'frontend/mail/*.html is a build artifact, do not edit by hand') instead of inventing extra schema fields.",
+    "keywords": "Optional. Strong, low-ambiguity tokens that appear in tickets for this repo (tech names, page names, CLI names). Used for cheap rule-based scoring when no LLM call is made.",
+    "tech": "Optional. Stack hint, e.g. 'React + MJML' / 'PHP/Yii'.",
+    "auto": "true = drafted by an agent from repo contents and not yet reviewed by a human.",
+    "updated": "YYYY-MM-DD, last human review. `scope.py check` flags anything older than 180 days."
+  },
+  "_example": {
+    "example-repo": {
+      "scope": "Customer-facing landing page. The MJML email templates under src/projects/*/mails/ are the source; the rendered .html files in the backend repo are build output.",
+      "keywords": ["landing", "活动页", "mjml"],
+      "tech": "React + MJML",
+      "auto": false,
+      "updated": "2026-12-09"
+    }
+  }
+}

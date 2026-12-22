@@ -1,0 +1,66 @@
+{
+  "_comment": "Copy to repos.json and fill real paths. repos.json is gitignored (local paths).",
+  "_resolve_order": "overrides (array, first match) lock product repo/path → then branch via override/project versions → version_lines → branch_pattern → override/project default",
+  "_overrides_match": "match.summary regex (?i). Match PC/CORTEX OVERLAY or bare overlay (ASCII word edges; works before CJK e.g. overlay里…). Override sets repo/path; branch still follows branch_pattern unless versions/default says otherwise. Escape: /fix KEY overlay",
+  "_monorepo_package": "Optional relative package under path (git root), e.g. packages/overlay. Guides Fix/Review focus; worktree/PR still use path. Absent = whole repo. On product override, does NOT inherit project.default.monorepo_package.",
+  "_version_match": "extract first x.y/.x.y.z from Jira name (e.g. V12.0 Public Release→12.0) → pad to x.y.z (12.0.0) → match versions keys (also padded) → version_lines longest prefix → branch_pattern",
+  "_branch_pattern": "{version} = major.minor only, patch ignored (11.11.0/11.11.2→dev/11.11.x, 11.12→dev/11.12.x). Overlay same.",
+  "_version_lines": "Prefix → inherit repo/path. After an override match, repo/path stay from override; only branch is derived unless override has its own version_lines.",
+  "_models": "Optional per-agent model. Aliases: claude=opus|sonnet|fable; cursor=composer|grok (cursor default=grok); copilot=auto|<-any CLI model id> (copilot default=auto). Full CLI ids also ok. Infra fallback claude→cursor uses models.cursor, else grok.",
+  "_review": "Optional Review Gate (project + override only). Absent/enabled:false = off. Fields: enabled, agent, model, timeout_minutes, on_infra_fail(reject|skip). Runs after lint/test, before push. CLI: --review / --no-review.",
+  "CG": {
+    "name": "Cortex PC",
+    "provider": "bitbucket",
+    "workspace": "razersw",
+    "agent": "claude",
+    "models": {
+      "claude": "sonnet",
+      "cursor": "grok"
+    },
+    "review": {
+      "enabled": true,
+      "agent": "claude",
+      "model": "opus",
+      "timeout_minutes": 20,
+      "on_infra_fail": "reject"
+    },
+    "overrides": [
+      {
+        "id": "overlay",
+        "match": {
+          "summary": "(?i)(?:\\bPC\\s+OVERLAY\\b|\\bCORTEX\\s+OVERLAY\\b|(?<![A-Za-z0-9_])overlay(?![A-Za-z0-9_]))"
+        },
+        "repo": "cortex-frontend-vue3",
+        "path": "C:/workspace/cortex-frontend-vue3",
+        "monorepo_package": "packages/overlay",
+        "branch_pattern": "dev/{version}.x",
+        "default": {
+          "branch": "main"
+        }
+      }
+    ],
+    "branch_pattern": "dev/{version}.x",
+    "version_lines": {
+      "11.": {
+        "repo": "cortex10-frontend",
+        "path": "C:/workspace/cortex10-frontend"
+      },
+      "12.": {
+        "repo": "cortex-frontend-vue3",
+        "path": "C:/workspace/cortex-frontend-vue3"
+      }
+    },
+    "versions": {
+      "12.0": {
+        "repo": "cortex-frontend-vue3",
+        "path": "C:/workspace/cortex-frontend-vue3",
+        "branch": "main"
+      }
+    },
+    "default": {
+      "repo": "cortex-frontend-vue3",
+      "path": "C:/workspace/cortex-frontend-vue3",
+      "branch": "main"
+    }
+  }
+}

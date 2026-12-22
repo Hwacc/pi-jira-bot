@@ -1,0 +1,33 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temp files
+*.pyc
+__pycache__/
+
+# Never commit credential files
+.env
+*.env
+!*.env.template
+!*.env.example
+
+# Local machine paths for /fix mapping (use repos.template.json)
+config/repos.json
+# Local repo responsibility map (use repo-scope.template.json)
+config/repo-scope.json
+# Local routing history (ticket titles + internal repo names)
+config/route-ledger.json
+
+# Local plans & scratch — may contain internal repo/host names and ticket details
+.hermes/
+
+test-install.sh
+.wrangler/
