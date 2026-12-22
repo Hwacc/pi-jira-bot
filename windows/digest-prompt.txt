@@ -1,0 +1,6 @@
+运行 jira-bug-digest skill 生成今天的 Jira 待办日报。
+
+解析脚本输出：
+- NO_BUGS → 回复 "✅ 没有待办"
+- PAGES_URL|<url>|<count> → 按 skill 模板输出日报（URL 必须用 markdown 链接语法 [文字](url)，否则 QQ 无法点击）
+- 其他输出 → 按 jira-bug-digest skill 说明处理

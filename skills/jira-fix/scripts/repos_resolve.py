@@ -106,7 +106,7 @@ class ResolveResult:
 class Candidate:
     """One plausible repo for a ticket, with the evidence that produced it.
 
-    This is a *hint*, not a decision: callers (Hermes) pick, ask the user, or
+    This is a *hint*, not a decision: callers (Pi) pick, ask the user, or
     reject. No thresholds live here on purpose.
     """
 

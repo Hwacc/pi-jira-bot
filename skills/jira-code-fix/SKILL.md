@@ -11,7 +11,7 @@ triggers:
 
 # Jira Code Fix
 
-Automated bug-fixing pipeline: Hermes handles Jira context, delegates code changes to headless AI agents (Claude Code / Cursor Agent CLI), and orchestrates PR creation + Jira comment updates.
+Automated bug-fixing pipeline: Pi handles Jira context, delegates code changes to headless AI agents (Claude Code / Cursor Agent CLI), and orchestrates PR creation + Jira comment updates.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ User: /fix CG-xxxx
   ├─→ Worktree: git worktree add <tmp>/fix-<KEY> -b fix/<KEY> <baseBranch>
   │
   ├─→ Fix Agent (claude -p or agent.cmd -p -f)
-  │     Input: Jira original title + description (NOT Hermes guesses)
+  │     Input: Jira original title + description (NOT Pi guesses)
   │     Output: git commit on fix/<KEY> branch
   │
   ├─→ Validation

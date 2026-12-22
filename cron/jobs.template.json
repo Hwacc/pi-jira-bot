@@ -1,8 +1,0 @@
-[
-  {
-    "name": "jira-bug-daily-digest",
-    "schedule": "0 9 * * *",
-    "skills": ["jira-bug-digest"],
-    "prompt": "运行 jira_report.py 生成 HTML 日报\n\n脚本位置：{skillDir}/scripts/jira_report.py\n\n解析输出：\n- NO_BUGS → 回复 \"✅ 没有待办\"\n- PAGES_URL|<url>|<count> → 格式化日报 + 链接"
-  }
-]

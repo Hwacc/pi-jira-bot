@@ -1,4 +1,0 @@
-name: cloudflared-tunnel
-description: "Idempotent cloudflared tunnel + bitbucket adapter on gateway:startup (default tunnel hermes-jira)"
-events:
-  - gateway:startup

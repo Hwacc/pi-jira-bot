@@ -7,7 +7,7 @@ Flow:
 Env:
   JIRA_USER_EMAIL, JIRA_API_TOKEN, JIRA_CLOUD_ID
   BITBUCKET_USERNAME, BITBUCKET_APP_PASSWORD  (provider=bitbucket)
-  Optional: HERMES_HOME for loading .env
+  Optional: PI_JIRA_BOT_HOME for .env and config/repos.json
 """
 from __future__ import annotations
 
@@ -48,7 +48,8 @@ from fix_session import (  # noqa: E402
 ISSUE_KEY_RE = re.compile(r"^[A-Z][A-Z0-9]+-\d+$", re.I)
 DECLINED_MARKERS = (
     "PR 已被拒绝",
-    "Declined · Bitbucket → Hermes",
+    "Declined · Bitbucket → Pi",
+  "Declined · Bitbucket → Hermes",
 )
 DECLINED_REASON_RE = re.compile(r"(?m)^原因:\s*(.+)$")
 DECLINED_PR_URL_RE = re.compile(r"(?m)^PR:\s*(\S+)")
@@ -142,16 +143,15 @@ def load_dotenv(path: Path) -> None:
             os.environ[k] = v
 
 
-def maybe_load_hermes_env() -> None:
-    home = os.environ.get("HERMES_HOME")
-    if home:
-        load_dotenv(Path(home) / ".env")
-        return
-    # Common locations (Windows / WSL-friendly)
-    for p in (
-        Path.home() / ".hermes" / ".env",
-        Path(os.environ.get("LOCALAPPDATA", "")) / "hermes" / ".env",
-    ):
+def bot_home() -> Path:
+    env_home = os.environ.get("PI_JIRA_BOT_HOME")
+    if env_home:
+        return Path(env_home)
+    return Path.home() / ".pi" / "jira-bot"
+
+
+def maybe_load_bot_env() -> None:
+    for p in (bot_home() / ".env", Path.home() / ".pi" / "jira-bot" / ".env"):
         if p.is_file():
             load_dotenv(p)
             return
@@ -248,7 +248,7 @@ def fetch_comments(key: str) -> list[dict]:
 
 
 def parse_latest_declined(comments: list[dict]) -> Optional[dict]:
-    """Return latest Hermes bot Declined comment fields, or None."""
+    """Return latest Jira bot Declined comment fields, or None."""
     latest: Optional[dict] = None
     for c in comments:
         text = _adf_text(c.get("body")).strip()
@@ -308,7 +308,7 @@ def parse_review_fail_block(text: str) -> Optional[dict]:
 
 
 def parse_latest_review_fail(comments: list[dict]) -> Optional[dict]:
-    """Return latest still-active Hermes Review FAIL block, or None.
+    """Return latest still-active Review FAIL block, or None.
 
     Comments are oldest→newest. A later bot success comment (fix done / PR
     merged) clears any prior Review FAIL so it is not re-injected into /fix.
@@ -1949,7 +1949,7 @@ def find_repos_path(cli: Optional[str]) -> Path:
     root = Path(__file__).resolve().parents[3]
     for candidate in (
         root / "config" / "repos.json",
-        Path(os.environ.get("HERMES_HOME", "")) / "jira-bot" / "config" / "repos.json",
+        bot_home() / "config" / "repos.json",
     ):
         if candidate.is_file():
             return candidate
@@ -2130,7 +2130,7 @@ def _apply_explicit_repo(
 
 
 def orchestrate(args: argparse.Namespace, issue_key: Optional[str] = None) -> dict:
-    maybe_load_hermes_env()
+    maybe_load_bot_env()
     raw_key = issue_key or getattr(args, "issue_key", None)
     if not raw_key:
         raise ValueError("missing issue key")
@@ -2744,7 +2744,7 @@ def main() -> int:
         started += "…"
 
         if args.resolve_only:
-            maybe_load_hermes_env()
+            maybe_load_bot_env()
             declined_by_key: dict[str, dict] = {}
             review_fail_by_key: dict[str, dict] = {}
             for k in keys:

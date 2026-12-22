@@ -27,7 +27,10 @@ config/repo-scope.json
 config/route-ledger.json
 
 # Local plans & scratch — may contain internal repo/host names and ticket details
-.hermes/
+.pi/
 
 test-install.sh
 .wrangler/
+
+# Runtime
+*.log

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Numbered fix session after /jira-analyze (TTL 30 minutes).
 
-Storage: $HERMES_HOME/jira-fix-sessions/<session_id>.json
+Storage: $PI_JIRA_BOT_HOME/jira-fix-sessions/<session_id>.json (default ~/.pi/jira-bot)
 """
 from __future__ import annotations
 
@@ -17,18 +17,16 @@ DEFAULT_TTL = 30 * 60
 DEFAULT_SESSION = "default"
 
 
-def hermes_home() -> Path:
-    if os.environ.get("HERMES_HOME"):
-        return Path(os.environ["HERMES_HOME"])
-    local = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
-    if local.is_dir():
-        return local
-    return Path.home() / ".hermes"
+def bot_home() -> Path:
+    env_home = os.environ.get("PI_JIRA_BOT_HOME")
+    if env_home:
+        return Path(env_home)
+    return Path.home() / ".pi" / "jira-bot"
 
 
 def session_path(session_id: str = DEFAULT_SESSION) -> Path:
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id) or DEFAULT_SESSION
-    d = hermes_home() / "jira-fix-sessions"
+    d = bot_home() / "jira-fix-sessions"
     d.mkdir(parents=True, exist_ok=True)
     return d / f"{safe}.json"
 

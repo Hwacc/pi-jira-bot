@@ -13,6 +13,24 @@ Env vars:
 """
 import json, os, sys, time, subprocess, base64, urllib.request
 from datetime import datetime
+from pathlib import Path
+
+def _load_bot_env() -> None:
+    home = os.environ.get("PI_JIRA_BOT_HOME") or str(Path.home() / ".pi" / "jira-bot")
+    env_file = Path(home) / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k, v = k.strip(), v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_load_bot_env()
 
 NOW = datetime.now()
 SITE_URL = os.environ.get("JIRA_SITE_URL", "")
@@ -169,7 +187,7 @@ body{{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:
 </div>
 
 <div class="ft">
-  <span>Hermes Jira Bot · {now_str}</span>
+  <span>Pi Jira Bot · {now_str}</span>
   <a href="{site_url}">{site_label}</a>
 </div>
 

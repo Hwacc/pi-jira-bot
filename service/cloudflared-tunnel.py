@@ -1,7 +1,7 @@
-"""Hermes hook: keep cloudflared tunnel + bitbucket adapter alive on gateway:startup.
+"""Pi Jira Bot service: keep cloudflared tunnel + bitbucket adapter alive.
 
 Bitbucket webhook ingress (same host):
-  Bitbucket → cloudflared (jira-bot.raxium.cc) → :8787 adapter → Hermes :8644
+  Bitbucket → cloudflared → :8787 adapter → Pi QQ bot proactive turn
 
 Health model (why this is not just a pid check):
   A cloudflared process can stay alive with a dead edge connection: `tunnel info`
@@ -10,20 +10,20 @@ Health model (why this is not just a pid check):
   missing. A watchdog thread re-checks every CLOUDFLARED_WATCHDOG_INTERVAL seconds
   while the gateway runs.
 
-Environment variables (optional; also read from $HERMES_HOME/.env):
+Environment variables (optional; also read from ~/.pi/jira-bot/.env (or $PI_JIRA_BOT_HOME/.env)):
   CLOUDFLARED_BIN           — explicit cloudflared binary (else PATH, else
                               %LOCALAPPDATA%/cloudflared/cloudflared.exe)
   CLOUDFLARED_TUNNEL        — tunnel name (default: hermes-jira)
   CLOUDFLARED_CONFIG        — path to config.yml (default: ~/.cloudflared/config.yml)
-  CLOUDFLARED_PID_FILE      — tunnel pid file (default: $HERMES_HOME/cloudflared-tunnel.pid)
-  ADAPTER_PID_FILE          — adapter pid file (default: $HERMES_HOME/bitbucket-adapter.pid)
+  CLOUDFLARED_PID_FILE      — tunnel pid file (default: $PI_JIRA_BOT_HOME/cloudflared-tunnel.pid)
+  ADAPTER_PID_FILE          — adapter pid file (default: $PI_JIRA_BOT_HOME/bitbucket-adapter.pid)
   CLOUDFLARED_STARTUP_GRACE — seconds to wait before declaring start success (default: 2)
   CLOUDFLARED_CONNECT_WAIT  — seconds to wait for a live connector after start (default: 30)
   CLOUDFLARED_HEALTH_TIMEOUT— timeout for `tunnel info` (default: 25)
   CLOUDFLARED_WATCHDOG_INTERVAL — watchdog period in seconds (default: 600, 0 = off)
   ADAPTER_PORT              — adapter port to probe (default: 8787)
-  JIRA_BOT_DIR              — hermes-jira-bot repo (default: C:/my-workspace/hermes-jira-bot)
-  BITBUCKET_WEBHOOK_SECRET / HERMES_WEBHOOK_URL / HERMES_WEBHOOK_SECRET — adapter
+  JIRA_BOT_DIR              — pi-jira-bot repo (default: this repo)
+  BITBUCKET_WEBHOOK_SECRET / PI_QQBOT_PROACTIVE_DIR — adapter
 """
 from __future__ import annotations
 
@@ -37,29 +37,25 @@ import threading
 import time
 from pathlib import Path
 
-DEFAULT_TUNNEL = "hermes-jira"
+DEFAULT_TUNNEL = "hermes-jira"  # existing tunnel name kept for continuity
 TUNNEL = os.environ.get("CLOUDFLARED_TUNNEL", DEFAULT_TUNNEL)
 CONFIG = os.environ.get(
     "CLOUDFLARED_CONFIG",
     str(Path.home() / ".cloudflared" / "config.yml"),
 )
-_HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
-if not _HERMES_HOME.is_dir():
-    # Windows install default
-    local = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
-    if local.is_dir():
-        _HERMES_HOME = local
+_BOT_HOME = Path(os.environ.get("PI_JIRA_BOT_HOME") or (Path.home() / ".pi" / "jira-bot"))
+_BOT_HOME.mkdir(parents=True, exist_ok=True)
 
 PID_FILE = Path(
     os.environ.get(
         "CLOUDFLARED_PID_FILE",
-        str(_HERMES_HOME / "cloudflared-tunnel.pid"),
+        str(_BOT_HOME / "cloudflared-tunnel.pid"),
     )
 )
 ADAPTER_PID_FILE = Path(
     os.environ.get(
         "ADAPTER_PID_FILE",
-        str(_HERMES_HOME / "bitbucket-adapter.pid"),
+        str(_BOT_HOME / "bitbucket-adapter.pid"),
     )
 )
 LOG_FILE = PID_FILE.with_suffix(".log")
@@ -70,7 +66,7 @@ HEALTH_TIMEOUT_SEC = float(os.environ.get("CLOUDFLARED_HEALTH_TIMEOUT", "25"))
 WATCHDOG_INTERVAL_SEC = float(os.environ.get("CLOUDFLARED_WATCHDOG_INTERVAL", "600"))
 ADAPTER_PORT = int(os.environ.get("ADAPTER_PORT", "8787"))
 JIRA_BOT_DIR = Path(
-    os.environ.get("JIRA_BOT_DIR", "C:/my-workspace/hermes-jira-bot")
+    os.environ.get("JIRA_BOT_DIR", str(Path(__file__).resolve().parent.parent))
 )
 
 _CONNECTOR_ROW = re.compile(
@@ -83,9 +79,8 @@ _WATCHDOG_STARTED = False
 def _load_dotenv() -> None:
     """Ensure webhook secrets exist even if hook env is sparse."""
     candidates = [
-        _HERMES_HOME / ".env",
-        Path.home() / ".hermes" / ".env",
-        Path(os.environ.get("LOCALAPPDATA", "")) / "hermes" / ".env",
+        _BOT_HOME / ".env",
+        Path.home() / ".pi" / "jira-bot" / ".env",
     ]
     for p in candidates:
         if not p.is_file():
@@ -401,8 +396,7 @@ def _ensure_adapter() -> None:
         k
         for k in (
             "BITBUCKET_WEBHOOK_SECRET",
-            "HERMES_WEBHOOK_URL",
-            "HERMES_WEBHOOK_SECRET",
+            "PI_QQBOT_PROACTIVE_DIR",
         )
         if not os.environ.get(k)
     ]
@@ -427,7 +421,7 @@ def _ensure_adapter() -> None:
         time.sleep(1)
     _clear_pid(ADAPTER_PID_FILE)
 
-    # Prefer the same interpreter Hermes is using
+    # Use the current Python interpreter
     py = sys.executable or shutil.which("python") or "python"
     ADAPTER_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -524,3 +518,16 @@ async def handle(event_type, context):
     _ensure_tunnel()
     _ensure_adapter()
     _start_watchdog()
+
+
+if __name__ == "__main__":
+    _load_dotenv()
+    _ensure_tunnel()
+    _ensure_adapter()
+    _start_watchdog()
+    print("[cloudflared-tunnel] service running; Ctrl+C to stop", flush=True)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass

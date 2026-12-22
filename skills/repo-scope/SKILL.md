@@ -103,7 +103,7 @@ Keywords are the only signal the deterministic layer uses. Bad keywords cause th
 - `keywords` are technical/routing tokens only
 - Real repo names, paths and project names stay in `repos.json` (gitignored)
 
-The same rule applies to `.hermes/` (plans, notes) — it is gitignored for this reason.
+The same rule applies to `.pi/` (plans, notes) — it is gitignored for this reason.
 
 ## Commands
 

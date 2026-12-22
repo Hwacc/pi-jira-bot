@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bitbucket → Cloudflare Tunnel → thin adapter → Hermes webhook.
+"""Bitbucket → Cloudflare Tunnel → thin adapter → Pi QQ bot proactive turn.
 
 Recommended topology (same host):
-  Bitbucket → cloudflared → 127.0.0.1:8787/bitbucket → Hermes :8644/webhooks/...
+  Bitbucket → cloudflared → 127.0.0.1:8787/bitbucket → pi-qqbot proactive dir
 
 Handles:
   pullrequest:fulfilled  (PR merged)
@@ -11,15 +11,12 @@ Handles:
 Adapter responsibilities ONLY:
   1. Verify X-Hub-Signature (Bitbucket HMAC-SHA256)
   2. Parse KEY from fix/<KEY> branch or PR title
-  3. Forward normalized payload to Hermes webhook (signature rewritten)
+  3. Drop a proactive-turn JSON file into pi-qqbot's proactive directory
      — idempotent + limited retry
 
-Hermes responsibilities (webhook route + jira-fix skill):
+Pi responsiblities (jira-fix skill):
   - Run pr_lifecycle.py to post Jira comment
-  - Deliver reply to QQ (deliver: qqbot)
-
-Do NOT put Hermes webhook directly on the Tunnel — Bitbucket signature
-format is rewritten here for Hermes (GitHub-style X-Hub-Signature-256).
+  - Deliver reply to QQ
 
 Usage:
   python webhook/bitbucket_adapter.py --host 127.0.0.1 --port 8787
@@ -27,9 +24,9 @@ Usage:
 
 Env (see config/env.template / webhook/README.md):
   BITBUCKET_WEBHOOK_SECRET   — required
-  HERMES_WEBHOOK_URL         — required (e.g. http://127.0.0.1:8644/webhooks/bitbucket-pr-merged)
-  HERMES_WEBHOOK_SECRET      — required
-  ADAPTER_STATE_DIR / ADAPTER_HERMES_RETRIES / ADAPTER_RETRY_BACKOFF_SEC
+  PI_QQBOT_PROACTIVE_DIR     — optional (default ~/.pi/qqbot/state/proactive)
+  PI_QQBOT_PEER              — optional (e.g. c2c:<openid>; default pi-qqbot allow[0])
+  ADAPTER_STATE_DIR / ADAPTER_PI_RETRIES / ADAPTER_RETRY_BACKOFF_SEC
 """
 from __future__ import annotations
 
@@ -53,7 +50,7 @@ ISSUE_KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 FIX_BRANCH_RE = re.compile(r"(?i)^fix/([A-Z][A-Z0-9]+-\d+)$")
 _STATE_LOCK = threading.Lock()
 
-# Bitbucket X-Event-Key → Hermes X-GitHub-Event + lifecycle verb
+# Bitbucket X-Event-Key → lifecycle verb
 EVENT_MAP = {
     "pullrequest:fulfilled": {
         "event_type": "bitbucket_pr_fulfilled",
@@ -78,16 +75,9 @@ def _configure_stdio() -> None:
 
 
 def maybe_load_dotenv() -> None:
-    """Load Hermes .env for webhook secrets (no Jira required on adapter host)."""
-    candidates = []
-    if os.environ.get("HERMES_HOME"):
-        candidates.append(Path(os.environ["HERMES_HOME"]) / ".env")
-    candidates.extend(
-        [
-            Path.home() / ".hermes" / ".env",
-            Path(os.environ.get("LOCALAPPDATA", "")) / "hermes" / ".env",
-        ]
-    )
+    """Load Pi Jira Bot .env for webhook secrets."""
+    bot_home = Path(os.environ.get("PI_JIRA_BOT_HOME") or (Path.home() / ".pi" / "jira-bot"))
+    candidates = [bot_home / ".env", Path.home() / ".pi" / "jira-bot" / ".env"]
     for p in candidates:
         if not p.is_file():
             continue
@@ -165,7 +155,7 @@ def parse_pr_event(payload: dict, event_key: str) -> Optional[dict]:
 
 
 def build_qq_hint(info: dict) -> str:
-    """Suggested user-facing text; Hermes may paraphrase after posting Jira comment."""
+    """Suggested user-facing text; Pi may paraphrase after posting Jira comment."""
     pr_ref = info.get("pr_url") or "#" + str(info.get("pr_id"))
     branch_line = f"{info.get('branch')} → {info.get('base')} · {info.get('repository')}"
     if info.get("lifecycle") == "rejected":
@@ -208,9 +198,7 @@ def state_dir() -> Path:
     if raw:
         d = Path(raw)
     else:
-        home = os.environ.get("HERMES_HOME") or str(
-            Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
-        )
+        home = os.environ.get("PI_JIRA_BOT_HOME") or str(Path.home() / ".pi" / "jira-bot")
         d = Path(home) / "jira-webhook-state"
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -282,42 +270,32 @@ def with_retries(
     return last
 
 
-def forward_to_hermes(info: dict) -> dict:
-    url = os.environ.get("HERMES_WEBHOOK_URL", "").strip()
-    secret = os.environ.get("HERMES_WEBHOOK_SECRET", "").strip()
-    if not url:
-        return {"ok": False, "error": "HERMES_WEBHOOK_URL not set"}
-    if not secret:
-        return {"ok": False, "error": "HERMES_WEBHOOK_SECRET not set"}
+def _proactive_dir() -> Path:
+    raw = os.environ.get("PI_QQBOT_PROACTIVE_DIR", "").strip()
+    d = Path(raw) if raw else Path.home() / ".pi" / "qqbot" / "state" / "proactive"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
-    meta = EVENT_MAP.get(info.get("event") or "", {})
-    event_type = info.get("event_type") or meta.get("event_type") or "bitbucket_pr_fulfilled"
-    prefix = meta.get("delivery_prefix") or "bb-event"
 
-    body_obj = {
+def forward_to_pi(info: dict) -> dict:
+    payload = {
         **info,
         "message_qq": build_qq_hint(info),
-        "instruction": build_instruction(info),
     }
-    raw = json.dumps(body_obj, ensure_ascii=False).encode("utf-8")
-    headers = {
-        "Content-Type": "application/json",
-        "X-Hub-Signature-256": sign_hermes_github_style(secret, raw),
-        "X-GitHub-Event": event_type,
-        "X-GitHub-Delivery": f"{prefix}-{info.get('pr_id')}-{info.get('key')}",
-        "User-Agent": "hermes-jira-bot-bitbucket-adapter/1.1",
-    }
-    req = urllib.request.Request(url, data=raw, headers=headers, method="POST")
+    detail = ", ".join(f"{k}={v}" for k, v in payload.items() if v not in (None, ""))
+    text = f"{build_instruction(info)}\n\n请用中文回复。payload: {detail}"
+    item = {"text": text}
+    peer = os.environ.get("PI_QQBOT_PEER", "").strip()
+    if peer:
+        item["peer"] = peer
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            resp_body = r.read().decode("utf-8", errors="replace")[:800]
-            return {"ok": True, "status": r.status, "body": resp_body}
-    except urllib.error.HTTPError as e:
-        return {
-            "ok": False,
-            "status": e.code,
-            "error": e.read().decode("utf-8", errors="replace")[:800],
-        }
+        d = _proactive_dir()
+        name = f"jira-bot-{time.time_ns()}-{info.get('pr_id') or 'pr'}-{info.get('key') or 'unknown'}.json"
+        tmp = d / (name + ".tmp")
+        dest = d / name
+        tmp.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, dest)
+        return {"ok": True, "file": str(dest)}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -333,20 +311,20 @@ def handle_pr_event(payload: dict, event_key: str, delivery_id: str = "") -> dic
         "ok": True,
         "info": info,
         "idempotency_key": ikey,
-        "hermes": None,
+        "pi": None,
     }
 
-    if prev.get("hermes_ok"):
+    if prev.get("pi_ok"):
         result["idempotent"] = True
-        result["hermes"] = {"ok": True, "skipped": "already forwarded to Hermes"}
+        result["pi"] = {"ok": True, "skipped": "already forwarded to Pi"}
         return result
 
-    retries = _env_int("ADAPTER_HERMES_RETRIES", 3)
+    retries = _env_int("ADAPTER_PI_RETRIES", 3)
     backoff = _env_float("ADAPTER_RETRY_BACKOFF_SEC", 1.0)
-    result["hermes"] = with_retries("hermes", retries, backoff, lambda: forward_to_hermes(info))
+    result["pi"] = with_retries("pi", retries, backoff, lambda: forward_to_pi(info))
 
-    if result["hermes"].get("ok"):
-        prev["hermes_ok"] = True
+    if result["pi"].get("ok"):
+        prev["pi_ok"] = True
         prev["key"] = info.get("key")
         prev["pr_id"] = info.get("pr_id")
         prev["repository"] = info.get("repository")
@@ -358,8 +336,8 @@ def handle_pr_event(payload: dict, event_key: str, delivery_id: str = "") -> dic
             ikey,
             {
                 **prev,
-                "hermes_ok": False,
-                "last_error": result["hermes"].get("error"),
+                "pi_ok": False,
+                "last_error": result["pi"].get("error"),
                 "key": info.get("key"),
                 "pr_id": info.get("pr_id"),
                 "lifecycle": info.get("lifecycle"),
@@ -391,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": True,
                     "service": "bitbucket-adapter",
                     "handles": list(EVENT_MAP.keys()),
-                    "jira_writer": "hermes (not adapter)",
+                    "jira_writer": "pi (not adapter)",
                 },
             )
             return
@@ -458,19 +436,19 @@ def main() -> int:
     _configure_stdio()
     maybe_load_dotenv()
 
-    ap = argparse.ArgumentParser(description="Bitbucket webhook thin adapter (forward to Hermes)")
+    ap = argparse.ArgumentParser(description="Bitbucket webhook thin adapter (forward to Pi QQ bot)")
     ap.add_argument("--host", default=os.environ.get("ADAPTER_HOST", "127.0.0.1"))
     ap.add_argument("--port", type=int, default=int(os.environ.get("ADAPTER_PORT", "8787")))
     args = ap.parse_args()
 
-    missing = [k for k in ("BITBUCKET_WEBHOOK_SECRET", "HERMES_WEBHOOK_URL", "HERMES_WEBHOOK_SECRET") if not os.environ.get(k)]
+    missing = [k for k in ("BITBUCKET_WEBHOOK_SECRET",) if not os.environ.get(k)]
     if missing:
         print(f"ERROR: set {', '.join(missing)}", file=sys.stderr)
         return 1
 
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Bitbucket adapter listening on http://{args.host}:{args.port}/bitbucket")
-    print("Handles: pullrequest:fulfilled|rejected → Hermes (Hermes writes Jira + QQ)")
+    print(f"Handles: pullrequest:fulfilled|rejected → Pi proactive dir ({_proactive_dir()})")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

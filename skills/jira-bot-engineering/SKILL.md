@@ -1,16 +1,16 @@
 ---
 name: jira-bot-engineering
-description: "Jira Bot 工程化——从零搭建可移植的 Hermes Jira 自动化助手。覆盖 Skill 设计、认证选型、Cron 配置、项目打包和发布。"
+description: "Jira Bot 工程化——从零搭建可移植的 Pi Jira 自动化助手。覆盖 Skill 设计、认证选型、Cron 配置、项目打包和发布。"
 ---
 
 # Jira Bot 工程化
 
-将 Jira 自动化能力打包为可安装、可移植的 Hermes Bot 项目。
+将 Jira 自动化能力打包为可安装、可移植的 Pi Jira Bot 项目。
 
 ## 架构概览
 
 ```
-hermes-jira-bot/
+pi-jira-bot/
 ├── install.sh / install.py       # 一键安装
 ├── skills/
 │   ├── jira-analyze/            # Bug 分析 + 回帖 + fix_session（v2）
@@ -55,7 +55,7 @@ JIRA_CLOUD_ID=your-cloud-id
 ### jira-bug-digest — 定时日报
 
 - 触发：cron job 驱动（非用户对话触发）
-- 流程：JQL 查询 → `scripts/fetch_digest.py` 格式化 → Hermes 投递
+- 流程：JQL 查询 → `scripts/fetch_digest.py` 格式化 → Pi QQ 投递
 - 紧凑模式：>10 个 bug 时只展示高优详情 + 其余 key 列表
 
 ### jira-code-fix — 自动修复流水线
@@ -74,7 +74,8 @@ JIRA_CLOUD_ID=your-cloud-id
 ## Cron Job 配置
 
 ```bash
-hermes cron create "0 9,18 * * *" \
+# Windows Task Scheduler (see windows/install-tasks.ps1)
+#  "0 9,18 * * *" \
   --skill jira-bug-digest \
   --prompt "运行 fetch_digest.py 生成并输出日报"
 ```
@@ -95,7 +96,7 @@ cron 运行时 `execute_code` 会被 blocked（安全策略），应使用 `term
 
 ### GitHub 仓库同步滞后
 
-GitHub `Hwacc/hermes-jira-bot` 目前只含 `jira-analyze`（v1，无 fix_session）和 `jira-bug-digest`。以下内容仅存在于本地 `~/AppData/Local/hermes/skills/`：
+GitHub `Hwacc/pi-jira-bot` 目前只含 `jira-analyze`（v1，无 fix_session）和 `jira-bug-digest`。以下内容仅存在于本地 `~/AppData/Local/hermes/skills/`：
 - `jira-code-fix` — `/fix` 自动修复流水线
 - `jira-fix` — fix session 管理（`scripts/fix_session.py`）
 - `jira-bot-engineering` — 本 skill 自身

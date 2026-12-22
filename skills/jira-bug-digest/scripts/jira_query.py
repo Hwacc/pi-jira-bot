@@ -8,6 +8,25 @@ Env vars:
   JIRA_ASSIGNEE     — (optional) Account ID filter; defaults to currentUser()
 """
 import json, os, urllib.request, base64
+from pathlib import Path
+
+
+def _load_bot_env() -> None:
+    home = os.environ.get("PI_JIRA_BOT_HOME") or (str(Path.home() / ".pi" / "jira-bot"))
+    env_file = Path(home) / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k, v = k.strip(), v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_load_bot_env()
 
 CLOUD_ID = os.environ["JIRA_CLOUD_ID"]
 ASSIGNEE = os.environ.get("JIRA_ASSIGNEE", "currentUser()")

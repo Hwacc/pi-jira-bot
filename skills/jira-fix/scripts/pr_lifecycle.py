@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Jira PR lifecycle comments — called by Hermes (not the Bitbucket adapter).
+"""Jira PR lifecycle comments — called by Pi Jira Bot (not the Bitbucket adapter).
 
 Usage:
   python pr_lifecycle.py fulfilled CG-20926 --pr-url URL [--branch fix/CG-20926] [--base main] \\
       [--repo razersw/x] [--actor Name] [--pr-id 19]
   python pr_lifecycle.py rejected CG-20926 --pr-url URL [--reason "..."] [--actor Name] ...
 
-Env: JIRA_USER_EMAIL, JIRA_API_TOKEN, JIRA_CLOUD_ID (Hermes .env)
+Env: JIRA_USER_EMAIL, JIRA_API_TOKEN, JIRA_CLOUD_ID (Pi Jira Bot .env)
 """
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from jira_fix import maybe_load_hermes_env, post_jira_comment  # noqa: E402
+from jira_fix import maybe_load_bot_env, post_jira_comment  # noqa: E402
 
 
 def build_fulfilled_comment(args: argparse.Namespace) -> str:
     lines = [
-        "✅ PR 已合入（Bitbucket → Hermes）",
+        "✅ PR 已合入（Bitbucket → Pi）",
         f"PR: {args.pr_url or args.pr_id or '(unknown)'}",
     ]
     if args.branch or args.base:
@@ -33,13 +33,13 @@ def build_fulfilled_comment(args: argparse.Namespace) -> str:
         lines.append(f"仓库: {args.repo}")
     if args.actor:
         lines.append(f"操作者: {args.actor}")
-    lines.append("❤ Hermes Jira Bot")
+    lines.append("❤ Pi Jira Bot")
     return "\n".join(lines)
 
 
 def build_rejected_comment(args: argparse.Namespace) -> str:
     lines = [
-        "❌ PR 已被拒绝（Declined · Bitbucket → Hermes）",
+        "❌ PR 已被拒绝（Declined · Bitbucket → Pi）",
         f"PR: {args.pr_url or args.pr_id or '(unknown)'}",
     ]
     if args.branch or args.base:
@@ -51,12 +51,12 @@ def build_rejected_comment(args: argparse.Namespace) -> str:
     reason = (args.reason or "").strip()
     if reason:
         lines.append(f"原因: {reason}")
-    lines.append("❤ Hermes Jira Bot")
+    lines.append("❤ Pi Jira Bot")
     return "\n".join(lines)
 
 
 def main() -> int:
-    maybe_load_hermes_env()
+    maybe_load_bot_env()
     ap = argparse.ArgumentParser(description="Post Jira comment for PR lifecycle events")
     ap.add_argument("event", choices=["fulfilled", "rejected"], help="lifecycle event")
     ap.add_argument("issue_key", help="e.g. CG-20926")

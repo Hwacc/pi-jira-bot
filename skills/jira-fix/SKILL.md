@@ -39,7 +39,7 @@ triggers:
   - 若 Review 输出是散文而非 JSON：在启发式判定出明确单向 PASS/FAIL 后再跑 **结构化抽取**（只读散文→JSON；不重审代码）；抽取结果不得翻转启发式 verdict；抽取失败则回退启发式短摘要 
   - PASS → push/PR；FAIL 或不通过的 infra（默认 reject）→ 不建 PR
 
-**不要**把 Hermes 分析出的根因/建议喂给 Fix Agent；脚本只读 Jira 原始字段。  
+**不要**把 Pi 分析出的根因/建议喂给 Fix Agent；脚本只读 Jira 原始字段。  
 例外：
 - 评论中有本 bot 写入的最新 **PR Declined** 记录 → 拒绝原因注入 Fix Agent prompt（指导重修）。
 - 评论中有本 bot 写入的最新 **`[Hermes Review Fail]`** 块（Review Gate FAIL）→ summary/reasons/suggestions/risks 注入 Fix Agent prompt，作为下次修复的 reference。若其后已有成功修复 / PR 合入评论，则**不再注入**（视为已过期）。
@@ -197,7 +197,7 @@ python "{skillDir}/scripts/jira_fix.py" CG-20926 --repo cortex-web --branch qa
 
 ## 会话文件
 
-由 `jira-analyze` 自动写入 `$HERMES_HOME/jira-fix-sessions/default.json`。  
+由 `jira-analyze` 自动写入 `$PI_JIRA_BOT_HOME/jira-fix-sessions/default.json`。  
 调试：`python "{skillDir}/scripts/fix_session.py" show`
 
 ## 脚本职责（单票循环）
@@ -222,9 +222,9 @@ worktree `fix/<KEY>` → 下载 Jira 附件到 `.jira-fix-attachments/`（不入
    ```
    （worktree 在 `Temp/jira-fix-wt-*/` 下，用 `git worktree list` 找。）
 3. **中断后丢失修复成果**：批量脚本被 kill 后，已完成的 worktree 会被清理、远端无分支，Claude 的 commit 丢失。若 agent 日志（`Temp/jira-fix-agent-logs/<KEY>-*.log`）显示 `subtype: success` 且 worktree 仍在 → 手动 `git push` + 建 PR + Jira 评论接管收尾。
-4. **repos.json 双副本陷阱（本机 Windows 实测 2026-09）**：机器上存在两份 repos.json——仓库版 `C:\my-workspace\hermes-jira-bot\config\repos.json`（gitignore，用户日常编辑）与运行时版 `%HERMES_HOME%\config\repos.json`。Hermes 执行 AppData skill 副本时 `find_repos_path()` 的 `parents[3]` = hermes 主目录 → **命中 HERMES_HOME\config\repos.json，不是仓库版**；只改仓库版不会生效（事故：旧快照 review=true 覆盖新配置，表现为 /fix 行为与 repos.json 不符）。**已用 hardlink 统一**（原生 symlink 需管理员/开发者模式，无权限回退 hardlink）：
+4. **repos.json 双副本陷阱（本机 Windows 实测 2026-09）**：机器上存在两份 repos.json——仓库版 `C:\my-workspace\pi-jira-bot\config\repos.json`（gitignore，用户日常编辑）与运行时版 `%HERMES_HOME%\config\repos.json`。Hermes 执行 AppData skill 副本时 `find_repos_path()` 的 `parents[3]` = hermes 主目录 → **命中 HERMES_HOME\config\repos.json，不是仓库版**；只改仓库版不会生效（事故：旧快照 review=true 覆盖新配置，表现为 /fix 行为与 repos.json 不符）。**已用 hardlink 统一**（原生 symlink 需管理员/开发者模式，无权限回退 hardlink）：
    ```bash
-   APP='C:\Users\chuancheng.hua\AppData\Local\hermes\config\repos.json'
+   APP='%USERPROFILE%\.pi\jira-bot\config\repos.json'
    REPO='C:\my-workspace\hermes-jira-bot\config\repos.json'
    rm -f "$APP" && ln "$REPO" "$APP"   # 断链后重跑即可
    ```
@@ -238,7 +238,7 @@ worktree `fix/<KEY>` → 下载 Jira 附件到 `.jira-fix-attachments/`（不入
    —— **看到 fallback 就等于「这个仓库不是我定的」**，先回「定位仓库」章节重新决策。
    同理，`--branch` 错了会安静地开一个 PR 到错的目标分支，比 repo 错更难发现。
 
-## Bitbucket PR 合入 / 拒绝（webhook → Hermes）
+## Bitbucket PR 合入 / 拒绝（webhook → Pi QQ bot）
 
 由薄适配层转发（**不是**适配层写 Jira）。按 `event_type` 执行：
 
