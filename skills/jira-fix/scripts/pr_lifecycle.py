@@ -12,8 +12,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+
+
+def _configure_stdio() -> None:
+    """Avoid UnicodeEncodeError on Windows GBK consoles / pipes."""
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        if stream is None:
+            continue
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+                continue
+            except Exception:
+                pass
+        buf = getattr(stream, "buffer", None)
+        if buf is not None:
+            try:
+                import io
+
+                setattr(
+                    sys,
+                    stream_name,
+                    io.TextIOWrapper(buf, encoding="utf-8", errors="replace", line_buffering=True),
+                )
+            except Exception:
+                pass
+
+
+_configure_stdio()
 
 _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:

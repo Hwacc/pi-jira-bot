@@ -94,13 +94,15 @@ GitHub Enterprise Managed User 账号不能创建 Public repo，只能用 Privat
 
 cron 运行时 `execute_code` 会被 blocked（安全策略），应使用 `terminal` 调 Python 脚本替代。
 
-### GitHub 仓库同步滞后
+### 仓库与运行期副本
 
-GitHub `Hwacc/pi-jira-bot` 目前只含 `jira-analyze`（v1，无 fix_session）和 `jira-bug-digest`。以下内容仅存在于本地 `~/AppData/Local/hermes/skills/`：
-- `jira-code-fix` — `/fix` 自动修复流水线
-- `jira-fix` — fix session 管理（`scripts/fix_session.py`）
-- `jira-bot-engineering` — 本 skill 自身
-- `jira-analyze` v2 — 含 fix_session 集成、`/fix 1,2` 编号引用
+GitHub `Hwacc/pi-jira-bot` 的 `skills/` 已收录全部 jira-* skill 及其 `scripts/`（jira-analyze / jira-fix / jira-bug-digest / jira-code-fix / repo-scope / jira-bot-engineering）。
+
+Pi 运行时读的是 Magpie Library 副本（`~/.config/magpie/library/skills/<skill>/`），所以改脚本要两边同步：
+
+1. 改 `~/.config/magpie/library/skills/<skill>/scripts/*.py`
+2. 复制到 `C:\my-workspace\pi-jira-bot\skills\<skill>\scripts\`（或反过来，改仓库版再同步到 library）
+3. 校验 MD5 一致后提交推送仓库
 
 推送前确认：本地领先的变更是否要合入 GitHub，还是 GitHub 作为稳定发布版、本地作为开发版。
 
