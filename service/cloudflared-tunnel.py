@@ -214,9 +214,7 @@ def _tunnel_health(cloudflared: str) -> tuple[bool, str]:
 def _tunnel_pids() -> list[int]:
     """Pids of cloudflared processes running *this* tunnel name."""
     pids: list[int] = []
-    pid = _read_pid(PID_FILE)
-    if pid is not None and _pid_alive(pid):
-        pids.append(pid)
+    scanned = False
     try:
         if sys.platform == "win32":
             cmd = (
@@ -242,8 +240,13 @@ def _tunnel_pids() -> list[int]:
                 timeout=15,
             ).stdout
         pids += [int(x) for x in out.split() if x.strip().isdigit()]
+        scanned = True
     except Exception:  # noqa: BLE001 - best effort
         pass
+    if not scanned:
+        pid = _read_pid(PID_FILE)
+        if pid is not None and _pid_alive(pid):
+            pids.append(pid)
     return sorted(set(pids))
 
 
