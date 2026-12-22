@@ -9,9 +9,22 @@ Env vars:
   JIRA_API_TOKEN   — API token (1yr validity)
   JIRA_CLOUD_ID    — Jira cloud instance ID
 """
-import json, os, base64, urllib.request, urllib.error
+import json, os, base64, urllib.request, urllib.error, sys
 from datetime import datetime
 from pathlib import Path
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+_configure_stdio()
+
 
 
 def _load_bot_env() -> None:

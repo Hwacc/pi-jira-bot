@@ -15,6 +15,19 @@ import json, os, sys, time, subprocess, base64, urllib.request
 from datetime import datetime
 from pathlib import Path
 
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+_configure_stdio()
+
+
 def _load_bot_env() -> None:
     home = os.environ.get("PI_JIRA_BOT_HOME") or str(Path.home() / ".pi" / "jira-bot")
     env_file = Path(home) / ".env"
@@ -59,7 +72,7 @@ QUERY_SCRIPT = os.path.join(SCRIPT_DIR, "jira_query.py")
 def search_all(status_category):
     r = subprocess.run(
         ["python", QUERY_SCRIPT],
-        capture_output=True, text=True, timeout=300,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
         env=os.environ
     )
     if r.returncode != 0:

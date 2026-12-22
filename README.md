@@ -43,7 +43,7 @@ python install.py --agents pi,claude,copilot,cursor,grok --skip-tasks
 1. 把 `skills/*` 暂存到 `~/.agents/skills/`，通过 `magpie library skill hand-over` 纳入 Magpie Library 并分配 agents，然后 `magpie library sync`；
 2. 创建 `~/.pi/jira-bot/config/`（`repos.json`、`repo-scope.json`，已存在则保留）；
 3. 复制 `.env.template` 到 `~/.pi/jira-bot/.env.template`；
-4. 在 Windows 上注册计划任务（`JiraBot-Digest` 和 `JiraBot-Service`），可用 `--skip-tasks` 跳过。
+4. 在 Windows 上注册日报计划任务 `JiraBot-Digest`，并在用户启动文件夹创建 `pi-jira-bot-service.vbs`（登录后拉起 cloudflared + adapter，无需管理员权限）；可用 `--skip-tasks` 跳过。
 
 ### 2) 配置凭证（不要提交）
 
@@ -61,7 +61,7 @@ Copy-Item ~/.pi/jira-bot/config/repos.template.json ~/.pi/jira-bot/config/repos.
 
 - QQ 网关：按 `Hwacc/pi-company-migration` 安装 patched `pi-qqbot-magpie` 并配置 `~/.pi/qqbot/pi-qqbot.json`（AppSecret 用 DPAPI 存储）。
 - Bitbucket Webhook 拓扑与配置见 [webhook/README.md](webhook/README.md)。
-- 日报计划任务：`windows/install-tasks.ps1` 默认每天 09:00 向 `~/.pi/qqbot/state/proactive/` 写入触发消息；如未安装 pi-qqbot 或需要改时间，在任务计划程序里调整 `JiraBot-Digest`。
+- 日报计划任务：`windows/install-tasks.ps1` 默认每天 09:00 向 `~/.pi/qqbot/state/proactive/` 写入触发消息；如未安装 pi-qqbot 或需要改时间，在任务计划程序里调整 `JiraBot-Digest`。登录自启使用 Startup 文件夹里的 `pi-jira-bot-service.vbs`（`run-service.ps1`）。
 
 ### 5) 验证
 

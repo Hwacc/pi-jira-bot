@@ -7,8 +7,21 @@ Env vars:
   JIRA_CLOUD_ID     — Jira cloud instance ID
   JIRA_ASSIGNEE     — (optional) Account ID filter; defaults to currentUser()
 """
-import json, os, urllib.request, base64
+import json, os, urllib.request, base64, sys
 from pathlib import Path
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+_configure_stdio()
+
 
 
 def _load_bot_env() -> None:
