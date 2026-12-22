@@ -30,6 +30,7 @@ $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $name = "jira-bug-digest-$stamp.json"
 $tmp = Join-Path $proactiveDir ($name + ".tmp")
 $dest = Join-Path $proactiveDir $name
-$item | ConvertTo-Json -Compress | Set-Content -Path $tmp -Encoding UTF8
+$json = $item | ConvertTo-Json -Compress
+[System.IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding($false)))
 Move-Item -Force -Path $tmp -Destination $dest
 Write-Host "Wrote digest trigger: $dest"
