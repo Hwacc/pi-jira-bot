@@ -37,7 +37,15 @@ python "{skillDir}/scripts/jira_analyze.py" KEY1 KEY2 KEY3 ...
 
 不需要 session 时加 `--no-fix-session`。
 
-输出字段：`bugs` 数组（或旧版纯数组）+ 可选 `fix_session`。
+需要看截图等附件时加 `--attachments <目录>`：
+
+```
+python "{skillDir}/scripts/jira_analyze.py" KEY1 --no-fix-session --attachments "<临时目录>"
+```
+
+附件保存到 `<目录>/<KEY>/<附件id>-<文件名>`，输出里每个附件带 `path`（失败时带 `error`），再用 read 工具查看图片。不要自己写脚本去读凭据文件下附件。
+
+输出字段：`bugs` 数组（或旧版纯数组）+ 可选 `fix_session`。每个 bug 带 `attachments`（id、filename、mimeType、size）。
 
 ## Step 2：分析每个 Bug
 

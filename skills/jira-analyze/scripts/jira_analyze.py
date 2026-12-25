@@ -6,7 +6,7 @@ Requires env vars:
   JIRA_USER_EMAIL    — Atlassian account email
   JIRA_CLOUD_ID      — Jira cloud instance ID (find at https://<site>.atlassian.net/secure/admin/cloudid)
 """
-import json, os, sys, base64, urllib.request, urllib.error
+import json, os, re, sys, base64, urllib.request, urllib.error
 from pathlib import Path
 
 
@@ -53,7 +53,7 @@ def get_auth_header():
     return f"Basic {creds}"
 
 def get_issue(auth, key):
-    url = f"https://api.atlassian.com/ex/jira/{CLOUD_ID}/rest/api/3/issue/{key}?fields=summary,description,priority,status,created,reporter,comment,issuetype,project"
+    url = f"https://api.atlassian.com/ex/jira/{CLOUD_ID}/rest/api/3/issue/{key}?fields=summary,description,priority,status,created,reporter,comment,issuetype,project,attachment"
     req = urllib.request.Request(url, headers={"Authorization": auth, "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req) as r:
@@ -92,7 +92,33 @@ def get_issue(auth, key):
         "reporter": (f.get("reporter") or {}).get("displayName", "N/A"),
         "project": f.get("project", {}).get("name", "?"),
         "comments": comments,
+        "attachments": [
+            {
+                "id": a.get("id"),
+                "filename": a.get("filename"),
+                "mimeType": a.get("mimeType"),
+                "size": a.get("size"),
+            }
+            for a in f.get("attachment") or []
+        ],
     }
+
+def download_attachments(auth, bug, out_dir):
+    """Save each attachment to out_dir/<KEY>/ and record its local path on the bug."""
+    target = Path(out_dir) / bug["key"]
+    target.mkdir(parents=True, exist_ok=True)
+    for att in bug["attachments"]:
+        name = re.sub(r'[\\/:*?"<>|]', "_", att.get("filename") or "attachment")
+        dest = target / f"{att['id']}-{name}"
+        # redirect=false streams the bytes directly instead of redirecting to the media host.
+        url = f"https://api.atlassian.com/ex/jira/{CLOUD_ID}/rest/api/3/attachment/content/{att['id']}?redirect=false"
+        req = urllib.request.Request(url, headers={"Authorization": auth, "Accept": "*/*"})
+        try:
+            with urllib.request.urlopen(req) as r:
+                dest.write_bytes(r.read())
+            att["path"] = str(dest)
+        except urllib.error.HTTPError as e:
+            att["error"] = f"HTTP {e.code}"
 
 def post_comment(auth, key, text):
     """Post an Atlassian Document Format comment to a Jira issue."""
@@ -129,15 +155,27 @@ def _save_fix_session(bugs, session_id="default"):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print(json.dumps({"error": "usage: jira_analyze.py KEY1 KEY2 ..."}))
+    args = sys.argv[1:]
+    attachments_dir = None
+    if "--attachments" in args:
+        i = args.index("--attachments")
+        if i + 1 >= len(args) or args[i + 1].startswith("--"):
+            print(json.dumps({"error": "--attachments needs a directory"}))
+            sys.exit(1)
+        attachments_dir = args[i + 1]
+        del args[i:i + 2]
+    keys = [a for a in args if not a.startswith("--")]
+    if not keys:
+        print(json.dumps({"error": "usage: jira_analyze.py KEY1 KEY2 ... [--attachments DIR]"}))
         sys.exit(1)
     auth = get_auth_header()
     # If --post flag is present, also post analysis comments
-    do_post = "--post" in sys.argv
-    no_session = "--no-fix-session" in sys.argv
-    keys = [a for a in sys.argv[1:] if not a.startswith("--")]
+    do_post = "--post" in args
+    no_session = "--no-fix-session" in args
     bugs = [get_issue(auth, k) for k in keys]
+    if attachments_dir:
+        for bug in bugs:
+            download_attachments(auth, bug, attachments_dir)
     session_meta = None if no_session else _save_fix_session(bugs)
     if do_post:
         out = {"bugs": bugs, "post_ready": True, "auth_ok": True}
