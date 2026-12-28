@@ -11,10 +11,10 @@ $runService = Join-Path $PSScriptRoot "run-service.ps1"
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 $digestArgs = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $runDigest + '"'
 $digestAction = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $digestArgs
-$digestTrigger = New-ScheduledTaskTrigger -Daily -At $DigestTime
+$digestTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At $DigestTime
 try {
   Register-ScheduledTask -TaskName $DigestTaskName -Action $digestAction -Trigger $digestTrigger -Settings $settings -Description "Pi Jira Bot daily digest via pi-qqbot proactive trigger" -Force | Out-Null
-  Write-Host "Registered task: $DigestTaskName (daily $DigestTime)" -ForegroundColor Green
+  Write-Host "Registered task: $DigestTaskName (weekdays $DigestTime)" -ForegroundColor Green
 } catch {
   Write-Host "WARN: could not register $DigestTaskName (run elevated if needed): $($_.Exception.Message)" -ForegroundColor Yellow
 }

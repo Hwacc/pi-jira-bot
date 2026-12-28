@@ -109,7 +109,7 @@ def main() -> int:
     ap.add_argument("--agents", default=DEFAULT_AGENTS, help="Magpie Library skill agents (comma separated)")
     ap.add_argument("--skip-skills", action="store_true")
     ap.add_argument("--skip-tasks", action="store_true")
-    ap.add_argument("--digest-time", default="09:00", help="Daily digest time (HH:mm)")
+    ap.add_argument("--digest-time", default="09:00", help="Weekday digest time (HH:mm)")
     args = ap.parse_args()
 
     if not args.skip_skills:

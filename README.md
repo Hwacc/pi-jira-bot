@@ -6,7 +6,7 @@
 
 | 功能 | 触发方式 | 说明 |
 |------|---------|------|
-| Bug 日报 | Windows 计划任务（默认 09:00） | 写入 pi-qqbot proactive 目录，由 Pi 执行 `jira-bug-digest` skill |
+| Bug 日报 | Windows 计划任务（默认工作日 09:00，周末不触发） | 写入 pi-qqbot proactive 目录，由 Pi 执行 `jira-bug-digest` skill |
 | Bug 分析 | `/jira-analyze KEY` | 分析难度/工时/根因，回帖 Jira |
 | 自动修复 | `/fix KEY` / 编号 | worktree → Fix Agent → Review Gate → push → Bitbucket PR |
 | PR 合入/拒绝反馈 | Bitbucket Webhook | Tunnel → adapter → pi-qqbot proactive → Jira 评论 + QQ |
@@ -61,7 +61,7 @@ Copy-Item ~/.pi/jira-bot/config/repos.template.json ~/.pi/jira-bot/config/repos.
 
 - QQ 网关：按 `Hwacc/pi-company-migration` 安装 patched `pi-qqbot-magpie` 并配置 `~/.pi/qqbot/pi-qqbot.json`（AppSecret 用 DPAPI 存储）。
 - Bitbucket Webhook 拓扑与配置见 [webhook/README.md](webhook/README.md)。
-- 日报计划任务：`windows/install-tasks.ps1` 默认每天 09:00 向 `~/.pi/qqbot/state/proactive/` 写入触发消息；如未安装 pi-qqbot 或需要改时间，在任务计划程序里调整 `JiraBot-Digest`。登录自启使用 Startup 文件夹里的 `pi-jira-bot-service.vbs`（`run-service.ps1`）。
+- 日报计划任务：`windows/install-tasks.ps1` 默认在工作日（周一至周五）09:00 向 `~/.pi/qqbot/state/proactive/` 写入触发消息，周末不触发；如未安装 pi-qqbot 或需要改时间，在任务计划程序里调整 `JiraBot-Digest`。登录自启使用 Startup 文件夹里的 `pi-jira-bot-service.vbs`（`run-service.ps1`）。
 
 ### 5) 验证
 
