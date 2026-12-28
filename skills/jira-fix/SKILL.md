@@ -237,6 +237,7 @@ worktree `fix/<KEY>` → 下载 Jira 附件到 `.jira-fix-attachments/`（不入
    里 0 命中却仍改了文件（改到另一个仓的编译产物），PR 白建。兜底输出一定带 `source=fallback`
    —— **看到 fallback 就等于「这个仓库不是我定的」**，先回「定位仓库」章节重新决策。
    同理，`--branch` 错了会安静地开一个 PR 到错的目标分支，比 repo 错更难发现。
+8. **Fix Agent 越权去别的仓库修（2026-12 Anima 票事故）**：票被路由到 `cortex10-frontend`，但页面代码在 `cortex-web`。agent 没有回 `TARGET_NOT_FOUND`，而是自己在 `C:\workspace\cortex-web-cg<KEY>` 建 worktree、提交，脚本不知情也不清理，留下 8 个目录。现已在 Fix prompt 和 Claude system prompt 里要求 Step 0 找不到就回 `TARGET_NOT_FOUND`、禁止在本 worktree 之外建 worktree/分支/提交。若再发现 `C:\workspace` 下出现 `<repo>-cg*` 目录，按 `git worktree list` 核对后 `git worktree remove` 清理。
 
 ## Bitbucket PR 合入 / 拒绝（webhook → Pi QQ bot）
 

@@ -694,7 +694,10 @@ CLAUDE_NO_JIRA_MCP_SYSTEM = (
     "There is intentionally NO Jira/Atlassian MCP in this session — do not look for one. "
     "Never ask the user to paste ticket details. Never claim the ticket is missing or inaccessible. "
     "Treat the user-message Summary/Description/attachments as complete. "
-    "Implement a minimal code fix and git commit; asking for Jira access is a failure."
+    "Implement a minimal code fix and git commit; asking for Jira access is a failure. "
+    "Work only inside the current worktree: never create other worktrees, clones, or branches, "
+    "and never edit or commit in any other checkout. If the ticket's code is not in this worktree, "
+    "reply 'TARGET_NOT_FOUND: <what you searched>' and stop without committing."
 )
 
 
@@ -812,10 +815,15 @@ def build_prompt(
     lines += [
         "Requirements:",
         f"- You are already in a git worktree on branch {FIX_BRANCH_PREFIX}{key}.",
+        "- Step 0: search THIS worktree for the code behind the bug. If it is not here (e.g. this repo "
+        "only embeds the affected page), do NOT fix it anywhere else: make no edits and no commits, "
+        "and reply with a line 'TARGET_NOT_FOUND: <what you searched>'. The orchestrator will re-route.",
+        "- Stay inside this worktree: do NOT create other worktrees, clones, or branches, and do NOT "
+        "edit, commit, or run git write commands in any other checkout or repository.",
         "- Make a minimal code fix for the bug described by the Summary (and attachments if any).",
         f"- After editing, you MUST run git add and git commit; message MUST include {key}.",
         "- Leaving only uncommitted edits is a FAILURE. Commit before you finish.",
-        "- Asking for ticket details or stopping without a commit is a FAILURE.",
+        "- Asking for ticket details or stopping without a commit is a FAILURE (TARGET_NOT_FOUND excepted).",
         "- Do NOT push, do NOT open a pull request, do NOT rename the branch.",
         "- Do not modify unrelated files.",
         "",
@@ -1438,8 +1446,10 @@ def build_ticket_nudge_prompt(issue: dict, base_prompt: str) -> str:
     else:
         parts.append("Description is empty in Jira — fix from the Summary only.")
     parts += [
-        f"Search the repo for code matching this bug, implement a minimal fix, "
-        f"git add + commit (message must include {key}), then stop.",
+        f"Search this worktree for code matching this bug, implement a minimal fix, "
+        f"git add + commit (message must include {key}), then stop. "
+        "If the code is not in this worktree, reply 'TARGET_NOT_FOUND: <what you searched>' instead; "
+        "never fix it in another checkout.",
         "Asking again for ticket details is a FAILURE.",
         "",
         "----- original task (still applies) -----",
