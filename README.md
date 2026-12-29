@@ -9,7 +9,7 @@
 | Bug 日报 | Windows 计划任务（默认工作日 09:00，周末不触发） | 写入 pi-qqbot proactive 目录，由 Pi 执行 `jira-bug-digest` skill |
 | Bug 分析 | `/jira-analyze KEY` | 分析难度/工时/根因，回帖 Jira |
 | 自动修复 | `/fix KEY` / 编号 | worktree → Fix Agent → Review Gate → push → Bitbucket PR |
-| PR 合入/拒绝反馈 | Bitbucket Webhook | Tunnel → adapter → pi-qqbot proactive → Jira 评论 + QQ |
+| PR 合入/拒绝反馈 | Bitbucket Webhook | Tunnel → adapter → pi-qqbot proactive → Jira 评论 + QQ；合入成功后删除 `fix/<KEY>` 本地分支、残留 worktree、远端分支 |
 | 工程化 | — | 技能分发到 Magpie Library，统一由 Pi/其他 agent 复用 |
 
 ## 架构

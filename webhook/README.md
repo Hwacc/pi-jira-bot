@@ -20,7 +20,7 @@ bitbucket_adapter.py              ← 验签 / 解析 KEY / 幂等 / 重试
     │  写入 ~/.pi/qqbot/state/proactive/jira-bot-*.json
     ▼
 pi-qqbot gateway                  ← 主动触发 agent turn
-    → jira-fix skill / pr_lifecycle.py → Jira 评论
+    → jira-fix skill / pr_lifecycle.py → Jira 评论；合入成功后清理 fix/<KEY> 分支与残留 worktree
     → QQ 回复
 ```
 

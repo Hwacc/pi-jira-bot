@@ -249,7 +249,9 @@ worktree `fix/<KEY>` → 下载 Jira 附件到 `.jira-fix-attachments/`（不入
 python "{skillDir}/scripts/pr_lifecycle.py" fulfilled {key} --pr-url "{pr_url}" --pr-id "{pr_id}" --branch "{branch}" --base "{base}" --repo "{repository}" --actor "{merged_by}"
 ```
 
-用中文简短回复（可参考 `message_qq`）。不要再改代码、不要再开 PR。
+合入成功后脚本会删除该票的 `fix/<KEY>`：残留 worktree、本地分支、远端分支。只清分支名正好是 `fix/<KEY>` 的 PR。本地分支若有未包含在合入提交里的新提交，会保留并在结果里说明。拒绝的 PR 不清理。
+
+用中文简短回复（可参考 `message_qq`，含清理结果）。不要再改代码、不要再开 PR。
 
 ### `bitbucket_pr_rejected`（Declined）
 
